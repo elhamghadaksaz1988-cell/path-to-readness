@@ -1,0 +1,611 @@
+
+<h2 class="sr-only">Leap Deployment Framework — interactive timeline showing Path-to-Readiness, Roll-out, and Hypercare phases with wave deployment details</h2>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  .leap-wrap {
+    font-family: 'Sora', var(--font-sans);
+    padding: 28px 24px 32px;
+    color: var(--color-text-primary);
+  }
+
+  .leap-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    gap: 12px;
+  }
+
+  .leap-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .leap-subtitle {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-top: 3px;
+    font-weight: 400;
+  }
+
+  .wave-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: 20px;
+    padding: 4px 12px 4px 8px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .wave-badge:hover { background: var(--color-background-primary); }
+
+  .wave-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #1D9E75;
+  }
+
+  /* ---- Main timeline bar ---- */
+  .timeline-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto auto;
+    gap: 0;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .phase-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .phase-label-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .phase-duration {
+    font-size: 10px;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+
+  .phase-arrow-block {
+    position: relative;
+    height: 40px;
+    display: flex;
+    align-items: center;
+  }
+
+  .phase-pill {
+    height: 40px;
+    border-radius: 6px 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    cursor: pointer;
+    transition: filter 0.15s;
+    position: relative;
+  }
+
+  .phase-pill.ptr {
+    background: #0C1B3A;
+    color: #fff;
+    border-radius: 20px 0 0 20px;
+  }
+
+  .phase-pill.rollout {
+    background: #0C1B3A;
+    color: #fff;
+    border-radius: 0;
+  }
+
+  .phase-pill.ptr::after,
+  .phase-pill.rollout::after {
+    content: '';
+    position: absolute;
+    right: -18px;
+    top: 0;
+    border-top: 20px solid transparent;
+    border-bottom: 20px solid transparent;
+    border-left: 18px solid #0C1B3A;
+    z-index: 2;
+  }
+
+  .phase-pill.rollout {
+    margin-left: 20px;
+    border-radius: 0 0 0 0;
+  }
+
+  .phase-pill:hover { filter: brightness(1.15); }
+
+  .phase-icon {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+
+  .phase-hypercare {
+    height: 40px;
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-secondary);
+    border-radius: 0 20px 20px 0;
+    display: flex; align-items: center;
+    padding: 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin-left: 20px;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+
+  .phase-hypercare:hover { background: var(--color-background-primary); }
+
+  /* Milestone markers */
+  .milestone-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 0 4px;
+    margin-bottom: 24px;
+    position: relative;
+  }
+
+  .milestone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .milestone-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+  }
+
+  .milestone-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    letter-spacing: 0.2px;
+  }
+
+  .milestone.kickoff .milestone-dot { background: #8B1A1A; border-color: #8B1A1A; }
+  .milestone.kickoff .milestone-label { color: #8B1A1A; }
+  .milestone.golive .milestone-dot { background: #8B1A1A; border-color: #8B1A1A; }
+  .milestone.golive .milestone-label { color: #8B1A1A; }
+
+  /* Step cards */
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .step-card {
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: 10px;
+    padding: 10px 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .step-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .step-card.ptr-card::before { background: #1D5FA5; }
+  .step-card.rollout-card::before { background: #1D9E75; }
+  .step-card.rollout-activation::before { background: #D85A30; }
+  .step-card.hypercare-card::before { background: #888780; }
+
+  .step-card:hover {
+    border-color: var(--color-border-primary);
+    transform: translateY(-1px);
+  }
+
+  .step-card.active {
+    border-color: var(--color-border-info);
+    border-width: 1px;
+  }
+
+  .step-icon-wrap {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 7px;
+    font-size: 16px;
+  }
+
+  .step-icon-wrap.ptr-icon { background: #E6F1FB; }
+  .step-icon-wrap.rollout-icon { background: #E1F5EE; }
+  .step-icon-wrap.activation-icon { background: #FAECE7; }
+  .step-icon-wrap.hypercare-icon { background: #F1EFE8; }
+
+  .step-name {
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+    margin-bottom: 5px;
+  }
+
+  .step-desc {
+    font-size: 9px;
+    color: var(--color-text-secondary);
+    line-height: 1.4;
+    text-align: center;
+    display: none;
+  }
+
+  .step-card.active .step-desc { display: block; }
+
+  /* Sub-tracks */
+  .subtracks {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 20px;
+  }
+
+  .subtrack-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+  }
+
+  .subtrack-label {
+    width: 90px;
+    color: var(--color-text-secondary);
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .subtrack-bar-wrap {
+    flex: 1;
+    position: relative;
+    height: 6px;
+  }
+
+  .subtrack-bar {
+    height: 100%;
+    border-radius: 3px;
+    position: absolute;
+  }
+
+  /* Wave selector */
+  .wave-section {
+    border-top: 0.5px solid var(--color-border-tertiary);
+    padding-top: 18px;
+    margin-top: 4px;
+  }
+
+  .wave-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 12px;
+  }
+
+  .waves-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .wave-card {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .wave-card:hover, .wave-card.selected {
+    background: var(--color-background-primary);
+    border-color: var(--color-border-primary);
+  }
+
+  .wave-num {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .wave-entities {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+  }
+
+  .wave-go-live {
+    font-size: 10px;
+    color: #8B1A1A;
+    margin-top: 3px;
+    font-weight: 500;
+  }
+
+  .wave-type-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 6px;
+  }
+
+  .wave-type-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .badge-region { background: #E6F1FB; color: #185FA5; }
+  .badge-mustwin { background: #E1F5EE; color: #0F6E56; }
+  .badge-brand { background: #FAECE7; color: #993C1D; }
+
+  .detail-panel {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+    min-height: 56px;
+    transition: opacity 0.2s;
+  }
+
+  .detail-panel strong {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+</style>
+
+<div class="leap-wrap">
+
+  <div class="leap-header">
+    <div>
+      <div class="leap-title">Leap Deployment Framework</div>
+      <div class="leap-subtitle">Path-to-Readiness · Roll-out · Hypercare — deployed by waves, multiple go-lives every 6 months</div>
+    </div>
+    <div class="wave-badge" onclick="sendPrompt('How are deployment teams structured for regions, must-wins and brand units?')">
+      <div class="wave-dot"></div>
+      Industrialized by waves ↗
+    </div>
+  </div>
+
+  <!-- Timeline visual -->
+  <div style="display:flex; align-items:center; gap:0; margin-bottom:6px; position:relative;">
+    <!-- PTR pill -->
+    <div style="flex:2; height:40px; background:#0C1B3A; border-radius:20px 0 0 20px; display:flex; align-items:center; padding:0 16px; gap:8px; clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%); cursor:pointer;" onclick="showPhase('ptr')">
+      <div style="width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.4);display:flex;align-items:center;justify-content:center;font-size:12px;">📋</div>
+      <span style="font-size:12px;font-weight:600;color:#fff;">Path-to-Readiness</span>
+      <span style="font-size:10px;color:rgba(255,255,255,0.55);margin-left:auto;padding-right:20px;">18–24 months</span>
+    </div>
+    <!-- Kickoff marker -->
+    <div style="display:flex;flex-direction:column;align-items:center;z-index:3;flex-shrink:0;">
+      <div style="font-size:9px;font-weight:700;color:#8B1A1A;letter-spacing:0.3px;margin-bottom:2px;">KICK-OFF</div>
+      <div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid #8B1A1A;"></div>
+    </div>
+    <!-- Roll-out pill -->
+    <div style="flex:1.5;height:40px;background:#0C1B3A;display:flex;align-items:center;padding:0 8px 0 24px;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%);cursor:pointer;" onclick="showPhase('rollout')">
+      <div style="width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.4);display:flex;align-items:center;justify-content:center;font-size:12px;">🚀</div>
+      <span style="font-size:12px;font-weight:600;color:#fff;margin-left:6px;">Roll-out</span>
+      <span style="font-size:10px;color:rgba(255,255,255,0.55);margin-left:auto;padding-right:20px;">7–12 months</span>
+    </div>
+    <!-- Go-live marker -->
+    <div style="display:flex;flex-direction:column;align-items:center;z-index:3;flex-shrink:0;">
+      <div style="font-size:9px;font-weight:700;color:#8B1A1A;letter-spacing:0.3px;margin-bottom:2px;">GO-LIVE</div>
+      <div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid #8B1A1A;"></div>
+    </div>
+    <!-- Hypercare -->
+    <div style="flex-shrink:0;height:40px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-secondary);border-radius:0 20px 20px 0;display:flex;align-items:center;padding:0 14px;font-size:11px;font-weight:600;color:var(--color-text-secondary);margin-left:4px;cursor:pointer;white-space:nowrap;" onclick="showPhase('hypercare')">
+      ❤️ Hypercare<br><span style="font-size:9px;font-weight:400;">2–3 mo.</span>
+    </div>
+  </div>
+
+  <!-- Step cards -->
+  <div class="steps-grid" id="steps-grid">
+    <!-- PTR steps -->
+    <div class="step-card ptr-card" onclick="toggleStep(this, 'Understand current data, BI and tech status. Prepare and develop a remediation plan for the status-to-be.')">
+      <div class="step-icon-wrap ptr-icon">🔍</div>
+      <div class="step-name">Data & Tech Readiness</div>
+      <div class="step-desc">Understand current data, BI and tech status. Prepare remediation plan for the status-to-be.</div>
+    </div>
+    <div class="step-card ptr-card" onclick="toggleStep(this, 'Deep dive into local specificities to ensure proper scoping during roll-out.')">
+      <div class="step-icon-wrap ptr-icon">🗂️</div>
+      <div class="step-name">Process Readiness</div>
+      <div class="step-desc">Deep dive into local specificities to ensure proper scoping during roll-out.</div>
+    </div>
+    <div class="step-card ptr-card" onclick="toggleStep(this, 'Impact assessment on people and organization to prepare the entity for transformation.')">
+      <div class="step-icon-wrap ptr-icon">🏢</div>
+      <div class="step-name">Organization Readiness</div>
+      <div class="step-desc">Impact assessment on people and organization to prepare for transformation.</div>
+    </div>
+    <div class="step-card ptr-card" onclick="toggleStep(this, 'Anticipate activities coinciding with cutover and freeze period to ensure business continuity.')">
+      <div class="step-icon-wrap ptr-icon">🔄</div>
+      <div class="step-name">Cut-Over Readiness</div>
+      <div class="step-desc">Anticipate activities coinciding with cutover and freeze period to ensure business continuity.</div>
+    </div>
+    <!-- Roll-out steps -->
+    <div class="step-card rollout-card" onclick="toggleStep(this, 'Workshops to ensure entities understand and adopt the Leap template. Includes Fit-Gap analysis.')">
+      <div class="step-icon-wrap rollout-icon">✅</div>
+      <div class="step-name">Readiness</div>
+      <div class="step-desc">Workshops to ensure entities understand and adopt the Leap template. Fit-Gap analysis included.</div>
+    </div>
+    <div class="step-card rollout-activation" onclick="toggleStep(this, 'Template adjustments, testing, data migration and change management/training activities.')">
+      <div class="step-icon-wrap activation-icon">⚡</div>
+      <div class="step-name">Activation</div>
+      <div class="step-desc">Template adjustments, testing, data migration, and change management / training activities.</div>
+    </div>
+    <!-- Hypercare -->
+    <div class="step-card hypercare-card" onclick="toggleStep(this, 'Post go-live support to ensure full solution adoption and stabilization across the entity.')">
+      <div class="step-icon-wrap hypercare-icon">🤝</div>
+      <div class="step-name">Hypercare</div>
+      <div class="step-desc">Post go-live support to ensure full solution adoption and stabilization.</div>
+    </div>
+  </div>
+
+  <!-- Sub-tracks bar chart -->
+  <div style="margin-bottom:16px;">
+    <div style="font-size:10px;font-weight:600;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Parallel workstreams</div>
+    <div class="subtracks">
+      <div class="subtrack-row">
+        <div class="subtrack-label">Fit-Gap</div>
+        <div class="subtrack-bar-wrap">
+          <div class="subtrack-bar" style="left:55%;width:25%;background:#1D9E75;opacity:0.7;"></div>
+        </div>
+      </div>
+      <div class="subtrack-row">
+        <div class="subtrack-label">Testing / Integration</div>
+        <div class="subtrack-bar-wrap">
+          <div class="subtrack-bar" style="left:64%;width:28%;background:#1D5FA5;opacity:0.7;"></div>
+        </div>
+      </div>
+      <div class="subtrack-row">
+        <div class="subtrack-label">Migration</div>
+        <div class="subtrack-bar-wrap">
+          <div class="subtrack-bar" style="left:64%;width:28%;background:#185FA5;opacity:0.5;"></div>
+        </div>
+      </div>
+      <div class="subtrack-row">
+        <div class="subtrack-label">Cut-Over</div>
+        <div class="subtrack-bar-wrap">
+          <div class="subtrack-bar" style="left:89%;width:7%;background:#8B1A1A;opacity:0.7;"></div>
+        </div>
+      </div>
+      <div class="subtrack-row">
+        <div class="subtrack-label">Workforce planning</div>
+        <div class="subtrack-bar-wrap">
+          <div class="subtrack-bar" style="left:75%;width:21%;background:#D85A30;opacity:0.6;"></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--color-text-secondary);padding-left:98px;margin-top:4px;">
+      <span>Start</span>
+      <span style="position:relative;left:calc(55% - 20px)">Kick-off →</span>
+      <span style="position:relative;left:calc(-3%)">← Go-live</span>
+    </div>
+  </div>
+
+  <!-- Wave deployment -->
+  <div class="wave-section">
+    <div class="wave-section-title">Wave deployment — multiple go-lives every 6 months</div>
+    <div class="waves-grid">
+      <div class="wave-card selected" onclick="selectWave(this, 'wave1')">
+        <div class="wave-num">Wave 1 — Pilots</div>
+        <div class="wave-entities">2 entities</div>
+        <div class="wave-go-live">Go-live · H1 Y1</div>
+        <div class="wave-type-badges">
+          <span class="wave-type-badge badge-region">Pilot A</span>
+          <span class="wave-type-badge badge-mustwin">Pilot B</span>
+        </div>
+      </div>
+      <div class="wave-card" onclick="selectWave(this, 'wave2')">
+        <div class="wave-num">Wave 2 — Regions</div>
+        <div class="wave-entities">8–12 entities</div>
+        <div class="wave-go-live">Go-live · H1 Y2</div>
+        <div class="wave-type-badges">
+          <span class="wave-type-badge badge-region">Region 1</span>
+          <span class="wave-type-badge badge-region">Region 2</span>
+          <span class="wave-type-badge badge-mustwin">Must-win</span>
+        </div>
+      </div>
+      <div class="wave-card" onclick="selectWave(this, 'wave3')">
+        <div class="wave-num">Wave 3 — Expansion</div>
+        <div class="wave-entities">15–20 entities</div>
+        <div class="wave-go-live">Go-live · H2 Y2</div>
+        <div class="wave-type-badges">
+          <span class="wave-type-badge badge-region">Regions</span>
+          <span class="wave-type-badge badge-brand">Brand units</span>
+        </div>
+      </div>
+      <div class="wave-card" onclick="selectWave(this, 'wave4')">
+        <div class="wave-num">Wave 4 — Full rollout</div>
+        <div class="wave-entities">All remaining</div>
+        <div class="wave-go-live">Go-live · Y3+</div>
+        <div class="wave-type-badges">
+          <span class="wave-type-badge badge-region">All regions</span>
+          <span class="wave-type-badge badge-mustwin">Must-wins</span>
+          <span class="wave-type-badge badge-brand">Brands</span>
+        </div>
+      </div>
+    </div>
+    <div class="detail-panel" id="detail-panel">
+      <strong>Wave 1 — Pilots:</strong> After delivering the 2 pilots, the central Leap team industrializes the methodology and creates specialized deployment teams for regions, must-wins, and brand units. The pilot learnings shape the template for all subsequent waves.
+    </div>
+  </div>
+
+</div>
+
+<script>
+const waveDetails = {
+  wave1: '<strong>Wave 1 — Pilots:</strong> After delivering the 2 pilots, the central Leap team industrializes the methodology and creates specialized deployment teams for regions, must-wins, and brand units. The pilot learnings shape the template for all subsequent waves.',
+  wave2: '<strong>Wave 2 — Regions:</strong> First industrialized wave. Regional deployment teams engage 8–12 entities simultaneously. Each entity follows the full 18–24 month Path-to-Readiness before their 7–12 month Roll-out begins. Go-lives are staggered within the wave.',
+  wave3: '<strong>Wave 3 — Expansion:</strong> Methodology is now mature. 15–20 entities are deployed in parallel spanning multiple regions and brand units. Complexity levels vary — simpler entities complete roll-out in ~7 months; complex ones may take up to 12 months.',
+  wave4: '<strong>Wave 4 — Full rollout:</strong> All remaining entities are deployed. The full global population is now on Leap. Ongoing Hypercare and stabilization ensure 100% adoption across every region, must-win market, and brand unit.'
+};
+
+const phaseInfo = {
+  ptr: 'The Path-to-Readiness phase (18–24 months) prepares each entity before they engage with the Roll-out team. It covers Data & Tech, Process, Organization, and Cut-Over readiness.',
+  rollout: 'The Roll-out phase (7–12 months, based on entity complexity) begins after Kick-off. It includes Readiness workshops, Activation (testing, migration, training), and ends at Go-live.',
+  hypercare: 'Hypercare (2–3 months post Go-live) provides dedicated support to ensure full solution adoption and to stabilize any outstanding issues after activation.'
+};
+
+function selectWave(el, waveId) {
+  document.querySelectorAll('.wave-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('detail-panel').innerHTML = waveDetails[waveId];
+}
+
+function showPhase(phase) {
+  document.getElementById('detail-panel').innerHTML = phaseInfo[phase];
+}
+
+function toggleStep(el, desc) {
+  const wasActive = el.classList.contains('active');
+  document.querySelectorAll('.step-card').forEach(c => c.classList.remove('active'));
+  if (!wasActive) el.classList.add('active');
+}
+</script>
